@@ -271,13 +271,15 @@ export function DayDetailsModal({ activeDay, events, onClose, onVote, onPostClic
   };
 
   const handleAddToOtherLocal = async (e: any) => {
-    const targetLocal = newLocalInput[e.id]?.trim().toLowerCase().replace(/\s+/g, '-');
+    // Same slug rules as the rest of the site (lowercase, dashes, no punctuation).
+    const targetLocal = (newLocalInput[e.id] || "").toLowerCase().trim()
+      .replace(/[\s_]+/g, '-').replace(/[^\w-+]+/g, '').replace(/--+/g, '-').replace(/^-+|-+$/g, '');
     if (!targetLocal || projecting[e.id]) return;
     setProjecting(prev => ({ ...prev, [e.id]: true }));
     try {
-      const currentSlugs = Array.isArray(e.city_slug) ? e.city_slug : (e.city_slug ? [e.city_slug] : []);
-      const updatedSlugs = Array.from(new Set([...currentSlugs, targetLocal]));
-      const { error } = await supabase.from("flyers").update({ city_slug: updatedSlugs }).eq("id", e.id);
+      // Goes through a database function that can only append one valid LoCAL, so the
+      // browser never needs permission to update events (sql/lockdown_public_writes.sql).
+      const { error } = await supabase.rpc('add_flyer_local', { target_flyer_id: e.id, local_slug: targetLocal });
       if (error) throw error;
       alert(`Event added to ${targetLocal.replace(/-/g, ' ')} LoCAL.`);
       setNewLocalInput(prev => ({ ...prev, [e.id]: "" }));

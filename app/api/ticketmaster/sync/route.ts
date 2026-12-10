@@ -1,12 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
 import dayjs from 'dayjs';
 import { extractTags } from '@/lib/extractTags';
-
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-);
+import { supabaseServer as supabase } from '@/lib/supabaseServer';
 
 const TM_KEY = process.env.TICKETMASTER_API_KEY!;
 const CACHE_HOURS = 24;

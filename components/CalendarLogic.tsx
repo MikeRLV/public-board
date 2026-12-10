@@ -92,9 +92,10 @@ export function CalendarLogic({ city, initialLocals = [], initialTags = [] }: { 
     };
     const mergeInto = async (existing: { id: string; city_slug: string[] | string | null }) => {
       const current = Array.isArray(existing.city_slug) ? existing.city_slug : (existing.city_slug ? [existing.city_slug] : []);
-      const merged = Array.from(new Set([...current, ...localsArray]));
-      if (merged.length !== current.length) {
-        const { error } = await supabase.from('flyers').update({ city_slug: merged }).eq('id', existing.id);
+      // Adds one LoCAL at a time through a database function, so the browser never
+      // needs permission to update events directly (see sql/lockdown_public_writes.sql).
+      for (const local of localsArray.filter(l => !current.includes(l))) {
+        const { error } = await supabase.rpc('add_flyer_local', { target_flyer_id: existing.id, local_slug: local });
         if (error) throw error;
       }
       return existing.id;
