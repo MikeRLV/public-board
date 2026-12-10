@@ -60,6 +60,7 @@ export function useSidebarLogic(props: any) {
     
     if (!currentActive.includes(slug)) {
       props.setActiveTowns([...currentActive, slug]);
+      props.onLocalAdded?.();
     }
     setTownInput("");
   };

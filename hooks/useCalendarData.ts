@@ -2,6 +2,7 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { createClient } from "@supabase/supabase-js";
 import dayjs from "dayjs";
+import { isMarketplaceEvent } from "../lib/eventPriority";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -72,7 +73,9 @@ export function useCalendarData(city: string, currentDate: dayjs.Dayjs, initialL
   const [activeTags, setActiveTags] = useState<string[]>(initialTags.map(t => slugify(t)));
   const [activeTowns, setActiveTowns] = useState<string[]>(initialLocals.map(l => slugify(l)));
   const [filterMode, setFilterMode] = useState<'OR' | 'AND'>('OR');
-  const [showAllEvents, setShowAllEvents] = useState(false);
+  // Show All starts ON so a visitor sees events straight away. A link that arrives
+  // with tags (/app/<locals>/<tags>) is a deliberate filter, so it starts OFF there.
+  const [showAllEvents, setShowAllEvents] = useState(initialTags.length === 0);
   const [excludeMode, setExcludeMode] = useState(false);
   const [showSpam, setShowSpam] = useState(false);
   const [showAllAges, setShowAllAges] = useState(false);
@@ -388,7 +391,7 @@ export function useCalendarData(city: string, currentDate: dayjs.Dayjs, initialL
     // Title search words — every one must appear (case-insensitive) in the event title.
     const searchWords = searchQuery.trim().toLowerCase().split(/\s+/).filter(Boolean);
 
-    return events.filter((e: any) => {
+    const kept = events.filter((e: any) => {
       const eventSlugs = Array.isArray(e.city_slug) ? e.city_slug : [e.city_slug];
       const isInTargetLoCAL = currentViewTowns.some(town => eventSlugs.includes(town));
       if (!isInTargetLoCAL) return false;
@@ -437,9 +440,17 @@ export function useCalendarData(city: string, currentDate: dayjs.Dayjs, initialL
         : genreTags.every((tag: string) => eventTags.includes(slugify(tag)));
 
       return passesTags;
-    }).sort((a, b) => {
+    });
+
+    // Worked out once per event so the sort below doesn't re-parse ticket links.
+    const marketplace = new Map<any, boolean>(kept.map((e: any) => [e, isMarketplaceEvent(e)]));
+
+    return kept.sort((a: any, b: any) => {
       // Promoted events sort first (within their day) while the toggle is on.
       if (showPromoted && !!a.promoted !== !!b.promoted) return a.promoted ? -1 : 1;
+      // Indie / local first: Ticketmaster, StubHub and AXS events go to the bottom.
+      const am = marketplace.get(a), bm = marketplace.get(b);
+      if (am !== bm) return am ? 1 : -1;
       return (b.flyer_tags?.length || 0) - (a.flyer_tags?.length || 0);
     });
   }, [events, activeTags, activeTowns, city, filterMode, showAllEvents, excludeMode, showSpam, showPromoted, searchQuery]);

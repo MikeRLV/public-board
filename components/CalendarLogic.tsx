@@ -49,6 +49,20 @@ export function CalendarLogic({ city, initialLocals = [], initialTags = [] }: { 
     slugify, fetchEvents
   } = useCalendarData(city, currentDate, initialLocals, initialTags);
 
+  // Adding a LoCAL with no tags picked would leave the calendar empty, so switch
+  // Show All on. If tags are already selected the visitor is filtering on purpose —
+  // leave that alone (turning Show All on would flip those tags into EXCLUDE).
+  const showAllForNewLocal = () => {
+    if (activeTags.length === 0) setShowAllEvents(true);
+  };
+
+  // Day pop-up navigation (Previous / Next buttons, swipe on phones). Events load a
+  // month at a time, so crossing a month boundary moves the calendar along too.
+  const changeActiveDay = (day: string) => {
+    setActiveDay(day);
+    if (!dayjs(day).isSame(currentDate, 'month')) setCurrentDate(dayjs(day));
+  };
+
   const [formState, setFormState] = useState({
     title: "", town: "", place: "", price: "", desc: "", date: "", tags: "", image: null as File | null,
     isAllAges: false, is18Plus: false, is21Plus: false 
@@ -157,7 +171,8 @@ export function CalendarLogic({ city, initialLocals = [], initialTags = [] }: { 
         setActiveTags={setActiveTags} 
         activeTowns={activeTowns} 
         setActiveTowns={(towns: string[]) => setActiveTowns(towns.map((t: string) => slugify(t)))}
-        savedLocations={savedLocations} 
+        onLocalAdded={showAllForNewLocal}
+        savedLocations={savedLocations}
         filterMode={filterMode} 
         setFilterMode={setFilterMode} 
         trendingTags={weightedTags} 
@@ -219,8 +234,10 @@ export function CalendarLogic({ city, initialLocals = [], initialTags = [] }: { 
         {activeDay && (
           <DayDetailsModal 
             activeDay={activeDay} 
-            events={filteredEvents} 
-            onClose={() => setActiveDay(null)} 
+            events={filteredEvents}
+            isLoading={isSyncing}
+            onChangeDay={changeActiveDay}
+            onClose={() => setActiveDay(null)}
             onVote={async (flyerId: string, tagName: string, voteVal: number) => {
               if (!flyerId || !tagName) { fetchEvents(); return; }
 
@@ -276,7 +293,10 @@ export function CalendarLogic({ city, initialLocals = [], initialTags = [] }: { 
           type={browseType}
           weightedLocals={weightedLocals}
           activeTowns={activeTowns}
-          onAddTown={(loc: string) => setActiveTowns([...activeTowns, slugify(loc)])}
+          onAddTown={(loc: string) => {
+            setActiveTowns([...activeTowns, slugify(loc)]);
+            showAllForNewLocal();
+          }}
           onRemoveTown={(loc: string) => setActiveTowns(activeTowns.filter(t => t !== loc))}
           weightedTags={weightedTags}
           allTimeTags={allTimeTags ?? []}

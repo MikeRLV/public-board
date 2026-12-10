@@ -140,12 +140,46 @@ function AutocompleteInput({ value, onChange, onSelect, fetchSuggestions, fetchD
   );
 }
 
-export function DayDetailsModal({ activeDay, events, onClose, onVote, onPostClick, isEmbed = false }: any) {
+export function DayDetailsModal({ activeDay, events, onClose, onVote, onPostClick, onChangeDay, isLoading = false, isEmbed = false }: any) {
   const [tagInput, setTagInput] = useState<Record<string, string>>({});
   const [newLocalInput, setNewLocalInput] = useState<Record<string, string>>({});
   const [projecting, setProjecting] = useState<Record<string, boolean>>({});
 
   const scaled = (base: number) => ({ fontSize: `calc(${base}px * var(--text-scale, 1))` });
+
+  // Day-to-day navigation: Previous / Next buttons in the header, and a sideways
+  // swipe on touch screens. Only offered when the parent passes onChangeDay.
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
+
+  const goToDay = (delta: number) => {
+    if (typeof onChangeDay !== 'function') return;
+    onChangeDay(dayjs(activeDay).add(delta, 'day').format('YYYY-MM-DD'));
+  };
+
+  // A new day starts at the top of its list.
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ top: 0 });
+  }, [activeDay]);
+
+  const handleTouchStart = (ev: React.TouchEvent) => {
+    // One finger only (two = pinch-zoom on a flyer), and not while editing a text box.
+    const inField = (ev.target as HTMLElement).closest?.('input, textarea');
+    touchStart.current = ev.touches.length === 1 && !inField
+      ? { x: ev.touches[0].clientX, y: ev.touches[0].clientY }
+      : null;
+  };
+
+  const handleTouchEnd = (ev: React.TouchEvent) => {
+    const start = touchStart.current;
+    touchStart.current = null;
+    if (!start || ev.changedTouches.length !== 1) return;
+    const dx = ev.changedTouches[0].clientX - start.x;
+    const dy = ev.changedTouches[0].clientY - start.y;
+    // Must be a clear sideways swipe, not a slightly diagonal scroll.
+    if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    goToDay(dx < 0 ? 1 : -1);   // swipe left = next day, swipe right = previous day
+  };
 
   // Match CalendarGrid's Pacific-date bucketing exactly.
   // Deduplicate by title per day: same show listed multiple times (different ticket
@@ -261,6 +295,9 @@ export function DayDetailsModal({ activeDay, events, onClose, onVote, onPostClic
         style={{ backgroundColor: 'var(--bg-main)', borderColor: 'var(--border-color)' }}
         className="w-full max-w-5xl h-[95vh] md:h-[85vh] border rounded-xl flex flex-col overflow-hidden shadow-2xl"
         onClick={e => e.stopPropagation()}
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
+        onTouchCancel={() => { touchStart.current = null; }}
       >
         <div className="flex justify-between items-center p-4 border-b border-white/10 bg-black/40 shrink-0">
           <div className="flex flex-col">
@@ -271,10 +308,37 @@ export function DayDetailsModal({ activeDay, events, onClose, onVote, onPostClic
               {dayjs(activeDay).format('MMMM D, YYYY')}
             </span>
           </div>
-          <button onClick={onClose} className="text-2xl text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors leading-none">×</button>
+          <div className="flex items-center gap-2 md:gap-3">
+            {typeof onChangeDay === 'function' && (
+              <>
+                <button
+                  onClick={() => goToDay(-1)}
+                  aria-label="Previous date"
+                  style={{ ...scaled(10), borderColor: 'var(--border-color)' }}
+                  className="border rounded-sm px-2.5 py-1.5 md:px-3 font-black uppercase tracking-tighter text-[var(--text-muted)] hover:text-[var(--primary)] hover:border-[var(--primary)] transition-colors whitespace-nowrap"
+                >
+                  &lt;<span className="hidden md:inline"> Previous Date</span>
+                </button>
+                <button
+                  onClick={() => goToDay(1)}
+                  aria-label="Next date"
+                  style={{ ...scaled(10), borderColor: 'var(--border-color)' }}
+                  className="border rounded-sm px-2.5 py-1.5 md:px-3 font-black uppercase tracking-tighter text-[var(--text-muted)] hover:text-[var(--primary)] hover:border-[var(--primary)] transition-colors whitespace-nowrap"
+                >
+                  <span className="hidden md:inline">Next Date </span>&gt;
+                </button>
+              </>
+            )}
+            <button onClick={onClose} aria-label="Close" className="text-2xl text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors leading-none ml-1">×</button>
+          </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto pt-1 px-4 pb-4 md:px-8 md:pb-8 space-y-8 md:space-y-12 custom-scrollbar">
+        <div ref={scrollRef} className="flex-1 overflow-y-auto pt-1 px-4 pb-4 md:px-8 md:pb-8 space-y-8 md:space-y-12 custom-scrollbar">
+          {dayEvents.length === 0 && isLoading && (
+            <p style={scaled(10)} className="pt-6 text-center text-[var(--text-muted)] uppercase tracking-[0.3em] font-black animate-pulse">
+              Searching for events…
+            </p>
+          )}
           {dayEvents.map((e: any) => {
             const sortedTags = [...(e.flyer_tags || [])].sort((a, b) => (b.vote_count || 0) - (a.vote_count || 0));
             return (
