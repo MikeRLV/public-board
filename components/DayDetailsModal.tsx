@@ -290,16 +290,21 @@ export function DayDetailsModal({ activeDay, events, onClose, onVote, onPostClic
   const isToday = day.isSame(dayjs(), 'day');
   const canNavigate = typeof onChangeDay === 'function';
   const navButtonClass =
-    "group flex items-center justify-center gap-2 h-11 md:h-12 px-3.5 md:px-6 shrink-0 rounded-sm " +
+    // Same height and square corners as the EVENT INFO box. The invisible ::before
+    // extends the tap area above and below so the slim button is still easy to hit.
+    "group relative flex items-center justify-center gap-2 px-3 md:px-5 shrink-0 " +
+    "before:content-[''] before:absolute before:inset-x-0 before:-inset-y-2.5 " +
     "font-black uppercase tracking-tighter leading-none whitespace-nowrap " +
     "border border-[var(--primary)] text-[var(--primary)] bg-transparent " +
     "hover:bg-[var(--primary)] hover:text-[var(--bg-main)] active:scale-95 transition-all";
+  // EVENT INFO is 18px text + 8px padding + 2px border; follow it, text scale included.
+  const navButtonStyle = { ...scaled(13), height: 'calc(18px * var(--text-scale, 1) + 10px)' };
   const dateNavigator = (
     <div className="flex items-center justify-between md:justify-center gap-2 md:gap-6 w-full md:w-auto">
       {canNavigate && (
         <button onClick={() => goToDay(-1)} aria-label={`Previous date, ${day.subtract(1, 'day').format('dddd, MMMM D')}`}
-          style={scaled(13)} className={navButtonClass}>
-          <span aria-hidden className="text-2xl leading-none -mt-1 transition-transform group-hover:-translate-x-0.5">‹</span>
+          style={navButtonStyle} className={navButtonClass}>
+          <span aria-hidden className="text-lg leading-none -mt-0.5 transition-transform group-hover:-translate-x-0.5">‹</span>
           <span><span className="md:hidden">Prev</span><span className="hidden md:inline">Previous</span></span>
         </button>
       )}
@@ -314,9 +319,9 @@ export function DayDetailsModal({ activeDay, events, onClose, onVote, onPostClic
       </div>
       {canNavigate && (
         <button onClick={() => goToDay(1)} aria-label={`Next date, ${day.add(1, 'day').format('dddd, MMMM D')}`}
-          style={scaled(13)} className={navButtonClass}>
+          style={navButtonStyle} className={navButtonClass}>
           <span>Next</span>
-          <span aria-hidden className="text-2xl leading-none -mt-1 transition-transform group-hover:translate-x-0.5">›</span>
+          <span aria-hidden className="text-lg leading-none -mt-0.5 transition-transform group-hover:translate-x-0.5">›</span>
         </button>
       )}
     </div>
