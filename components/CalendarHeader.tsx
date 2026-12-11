@@ -160,7 +160,8 @@ export function CalendarHeader({ currentDate, setCurrentDate, isSyncing = false,
             {/* "Near you" for new visitors. The suggestion (an instant guess from the
                 visitor's IP address) adds the LoCAL in one tap; the target button runs
                 an exact location check instead (the browser asks permission first);
-                the x dismisses the suggestion for good. Solid and larger while no
+                the x dismisses the suggestion for good. Outlined like the EVENT INFO
+                box (theme-coloured border and text, filled on hover): larger while no
                 LoCAL is selected (empty calendar), dashed chips once there is one. */}
             {(nearby || showLocate) && (
               <span className="inline-flex items-stretch max-w-full">
@@ -171,7 +172,7 @@ export function CalendarHeader({ currentDate, setCurrentDate, isSyncing = false,
                     style={scaled ? scaled(activeTowns.length === 0 ? 13 : 11.5) : undefined}
                     className={`font-black uppercase tracking-tighter truncate transition-all active:scale-95 ${
                       activeTowns.length === 0
-                        ? 'px-3 py-1.5 bg-[var(--primary)] text-[var(--bg-main)] border border-[var(--primary)] hover:opacity-85 max-w-[240px]'
+                        ? 'px-3 py-1.5 border border-[var(--primary)] text-[var(--primary)] bg-transparent hover:bg-[var(--primary)] hover:text-[var(--bg-main)] max-w-[240px]'
                         : 'px-2 py-0.5 border border-dashed border-[var(--primary)] text-[var(--primary)] hover:bg-[var(--primary)] hover:text-[var(--bg-main)] max-w-[190px]'
                     }`}
                   >
@@ -190,7 +191,7 @@ export function CalendarHeader({ currentDate, setCurrentDate, isSyncing = false,
                     className={`flex items-center gap-1.5 font-black uppercase tracking-tighter whitespace-nowrap transition-all active:scale-95 disabled:opacity-60 ${
                       nearby
                         ? 'px-2 border border-l-0 border-dashed border-[var(--primary)] text-[var(--primary)] hover:bg-[var(--primary)] hover:text-[var(--bg-main)]'
-                        : 'px-3 py-1.5 bg-[var(--primary)] text-[var(--bg-main)] border border-[var(--primary)] hover:opacity-85'
+                        : 'px-3 py-1.5 border border-[var(--primary)] text-[var(--primary)] bg-transparent hover:bg-[var(--primary)] hover:text-[var(--bg-main)]'
                     }`}
                   >
                     <svg aria-hidden viewBox="0 0 24 24" className={`w-3.5 h-3.5 shrink-0 ${locating ? 'animate-spin' : ''}`} fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">

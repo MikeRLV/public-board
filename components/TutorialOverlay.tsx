@@ -37,7 +37,8 @@ export function TutorialOverlay({ nearby = null, onAddNearby, onLocate, locating
 
         {/* "Near you" for new visitors (phones; desktop shows it in the header).
             With a suggestion: one tap shows that LoCAL, and a second button runs an
-            exact location check instead. Without one: the location check alone. */}
+            exact location check instead. Without one: the location check alone.
+            Buttons are outlined like the EVENT INFO box and fill on hover. */}
         <div style={{ borderColor: 'var(--primary)', backgroundColor: 'var(--bg-main)' }}
           className="border rounded-sm px-6 py-5 flex flex-col items-center gap-3 text-center">
           <p style={{ color: 'var(--primary)', fontSize: 'calc(14px * var(--text-scale, 1))' }}
@@ -46,16 +47,14 @@ export function TutorialOverlay({ nearby = null, onAddNearby, onLocate, locating
           </p>
           {nearby && (
             <button onClick={onAddNearby}
-              style={{ backgroundColor: 'var(--primary)', color: 'var(--bg-main)', fontSize: 'calc(13px * var(--text-scale, 1))' }}
-              className="w-full px-4 py-3 rounded-sm font-black uppercase tracking-tighter active:scale-95 transition-transform">
+              style={{ fontSize: 'calc(13px * var(--text-scale, 1))' }}
+              className="w-full px-4 py-3 border border-[var(--primary)] text-[var(--primary)] bg-transparent hover:bg-[var(--primary)] hover:text-[var(--bg-main)] font-black uppercase tracking-tighter active:scale-95 transition-all">
               Show {nearby.name} events
             </button>
           )}
           <button onClick={onLocate} disabled={locating}
-            style={nearby
-              ? { borderColor: 'var(--primary)', color: 'var(--primary)', fontSize: 'calc(11px * var(--text-scale, 1))' }
-              : { backgroundColor: 'var(--primary)', color: 'var(--bg-main)', fontSize: 'calc(13px * var(--text-scale, 1))' }}
-            className={`w-full rounded-sm font-black uppercase tracking-tighter active:scale-95 transition-transform disabled:opacity-60 ${nearby ? 'px-4 py-2 border' : 'px-4 py-3'}`}>
+            style={{ fontSize: `calc(${nearby ? 11 : 13}px * var(--text-scale, 1))` }}
+            className={`w-full border border-[var(--primary)] text-[var(--primary)] bg-transparent hover:bg-[var(--primary)] hover:text-[var(--bg-main)] font-black uppercase tracking-tighter active:scale-95 transition-all disabled:opacity-60 ${nearby ? 'px-4 py-2 border-dashed' : 'px-4 py-3'}`}>
             {locating ? 'Locating…' : nearby ? 'Not right? Use my exact location' : 'Use my location'}
           </button>
           {locateMessage ? (
