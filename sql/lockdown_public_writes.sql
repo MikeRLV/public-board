@@ -9,9 +9,8 @@
 --   PART A  APPLIED 2026-12-10 (dry-run in a rolled-back transaction first).
 --           Nothing the site or the scrapers do depends on what it removes.
 --           "Add to other LoCAL" calls add_flyer_local, which Part A creates.
---   PART B  run ONLY AFTER the scrapers (C:\path\.env  SUPABASE_KEY) and Vercel
---           (SUPABASE_SECRET_KEY) use a Supabase SECRET key. Until then the
---           importers still rely on the open rules that Part B removes.
+--   PART B  APPLIED 2026-12-11, once the scrapers and Vercel were using the
+--           Supabase SECRET key (the importers relied on the old open rules).
 
 
 -- =========================================================================
@@ -137,39 +136,46 @@ drop policy if exists "Public Insert Requests"     on public.city_requests;
 
 
 -- =========================================================================
--- PART B   (only after the importers use a SECRET key -- see the top)
+-- PART B   APPLIED 2026-12-11, after the scrapers (C:\path\.env SUPABASE_KEY) and
+--          Vercel (SUPABASE_SECRET_KEY) were switched to the Supabase secret key.
+--          Dry-run first as the anon role in a rolled-back transaction.
 -- =========================================================================
 
 -- B1. Nobody updates events with the public key. Importers use the secret key, which
 --     bypasses these rules; visitors use add_flyer_local / vote_on_tag.
--- drop policy if exists "Public update flyers" on public.flyers;
+drop policy if exists "Public update flyers" on public.flyers;
 
 -- B2. Visitors may still POST a flyer, but only a plain user post: no import fields,
 --     no promoted flag, no ticket link, sane lengths, and an image from our own bucket.
--- drop policy if exists "Public Insert Flyers"            on public.flyers;
--- drop policy if exists "Allow public insert to any town" on public.flyers;
--- create policy "Public can post a flyer" on public.flyers
---   for insert to anon, authenticated
---   with check (
---         external_id is null
---     and source is null
---     and promoted = false
---     and ticket_url is null
---     and coalesce(is_cached, false) = false
---     and cached_at is null
---     and event_end is null
---     and char_length(title) between 1 and 200
---     and char_length(location_name) between 1 and 200
---     and char_length(coalesce(description, '')) <= 5000
---     and char_length(coalesce(price, '')) <= 60
---     and char_length(coalesce(town_name, '')) <= 60
---     and array_length(city_slug, 1) between 1 and 10
---     and array_to_string(city_slug, ',') ~ '^[a-z0-9+,-]{1,400}$'
---     and event_date is not null
---     and event_date between current_date - 1 and current_date + 730
---     and (image_url is null
---          or image_url like 'https://omotngyhvqfqdqfwvhzg.supabase.co/storage/v1/object/public/flyers/%')
---   );
+--     Notes from the dry run: `source` defaults to 'user' for visitor posts (so the
+--     rule allows NULL or 'user'), and Postgres regex repetition counts stop at 255
+--     (so the length of the LoCAL list is checked separately).
+drop policy if exists "Public Insert Flyers"            on public.flyers;
+drop policy if exists "Allow public insert to any town" on public.flyers;
+drop policy if exists "Public can post a flyer"         on public.flyers;
+create policy "Public can post a flyer" on public.flyers
+  for insert to anon, authenticated
+  with check (
+        external_id is null
+    and coalesce(source, 'user') = 'user'
+    and promoted = false
+    and ticket_url is null
+    and coalesce(is_cached, false) = false
+    and cached_at is null
+    and event_end is null
+    and char_length(title) between 1 and 200
+    and char_length(location_name) between 1 and 200
+    and char_length(coalesce(description, '')) <= 5000
+    and char_length(coalesce(price, '')) <= 60
+    and char_length(coalesce(town_name, '')) <= 60
+    and array_length(city_slug, 1) between 1 and 10
+    and array_to_string(city_slug, ',') ~ '^[a-z0-9+,-]+$'
+    and char_length(array_to_string(city_slug, ',')) <= 400
+    and event_date is not null
+    and event_date between current_date - 1 and current_date + 730
+    and (image_url is null
+         or image_url like 'https://omotngyhvqfqdqfwvhzg.supabase.co/storage/v1/object/public/flyers/%')
+  );
 
--- After Part B, /api/notion-webhook can no longer write (it has no authentication and
+-- Since Part B, /api/notion-webhook can no longer write (it has no authentication and
 -- must never be given the secret key). Delete that route if it is no longer used.
