@@ -282,17 +282,18 @@ export function DayDetailsModal({ activeDay, events, onClose, onVote, onPostClic
     }
   };
 
-  // Date navigator: the open day in the middle, with solid PREVIOUS / NEXT buttons in
-  // the theme colour (same look as the GET TICKETS button). Buttons appear only when
-  // the parent can change the day (onChangeDay).
+  // Date navigator: the open day in the middle, with PREVIOUS / NEXT buttons styled
+  // like the EVENT INFO box (theme-coloured outline and text on the dark background;
+  // they fill with the theme colour on hover). Buttons appear only when the parent
+  // can change the day (onChangeDay).
   const day = dayjs(activeDay);
   const isToday = day.isSame(dayjs(), 'day');
   const canNavigate = typeof onChangeDay === 'function';
   const navButtonClass =
     "group flex items-center justify-center gap-2 h-11 md:h-12 px-3.5 md:px-6 shrink-0 rounded-sm " +
     "font-black uppercase tracking-tighter leading-none whitespace-nowrap " +
-    "bg-[var(--primary)] text-[var(--bg-main)] " +
-    "hover:opacity-80 active:scale-95 transition-all";
+    "border border-[var(--primary)] text-[var(--primary)] bg-transparent " +
+    "hover:bg-[var(--primary)] hover:text-[var(--bg-main)] active:scale-95 transition-all";
   const dateNavigator = (
     <div className="flex items-center justify-between md:justify-center gap-2 md:gap-6 w-full md:w-auto">
       {canNavigate && (
