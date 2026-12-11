@@ -282,23 +282,24 @@ export function DayDetailsModal({ activeDay, events, onClose, onVote, onPostClic
     }
   };
 
-  // Date navigator: the open day in the middle, with themed Previous / Next buttons
-  // that name the day they lead to. Buttons appear only when the parent can change
-  // the day (onChangeDay).
+  // Date navigator: the open day in the middle, with solid PREVIOUS / NEXT buttons in
+  // the theme colour (same look as the GET TICKETS button). Buttons appear only when
+  // the parent can change the day (onChangeDay).
   const day = dayjs(activeDay);
   const isToday = day.isSame(dayjs(), 'day');
   const canNavigate = typeof onChangeDay === 'function';
   const navButtonClass =
-    "group flex items-center gap-2 h-11 md:h-12 px-3 md:px-5 shrink-0 border rounded-sm font-black uppercase tracking-tighter leading-none whitespace-nowrap " +
-    "border-[var(--primary)] text-[var(--primary)] bg-[var(--primary)]/5 " +
-    "hover:bg-[var(--primary)] hover:text-[var(--bg-main)] active:scale-95 transition-all";
+    "group flex items-center justify-center gap-2 h-11 md:h-12 px-3.5 md:px-6 shrink-0 rounded-sm " +
+    "font-black uppercase tracking-tighter leading-none whitespace-nowrap " +
+    "bg-[var(--primary)] text-[var(--bg-main)] " +
+    "hover:opacity-80 active:scale-95 transition-all";
   const dateNavigator = (
     <div className="flex items-center justify-between md:justify-center gap-2 md:gap-6 w-full md:w-auto">
       {canNavigate && (
         <button onClick={() => goToDay(-1)} aria-label={`Previous date, ${day.subtract(1, 'day').format('dddd, MMMM D')}`}
           style={scaled(13)} className={navButtonClass}>
           <span aria-hidden className="text-2xl leading-none -mt-1 transition-transform group-hover:-translate-x-0.5">‹</span>
-          <span>{day.subtract(1, 'day').format('ddd D')}</span>
+          <span><span className="md:hidden">Prev</span><span className="hidden md:inline">Previous</span></span>
         </button>
       )}
       <div className="flex flex-col items-center text-center min-w-0 md:min-w-[220px]">
@@ -313,7 +314,7 @@ export function DayDetailsModal({ activeDay, events, onClose, onVote, onPostClic
       {canNavigate && (
         <button onClick={() => goToDay(1)} aria-label={`Next date, ${day.add(1, 'day').format('dddd, MMMM D')}`}
           style={scaled(13)} className={navButtonClass}>
-          <span>{day.add(1, 'day').format('ddd D')}</span>
+          <span>Next</span>
           <span aria-hidden className="text-2xl leading-none -mt-1 transition-transform group-hover:translate-x-0.5">›</span>
         </button>
       )}
