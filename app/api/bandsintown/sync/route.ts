@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { guardSync } from '@/lib/syncGuard';
+import { scraperHeaders } from '@/lib/serverAuth';
 import dayjs from 'dayjs';
 import { extractTags } from '@/lib/extractTags';
 import { supabaseServer as supabase } from '@/lib/supabaseServer';
@@ -10,6 +12,10 @@ export async function POST(request: NextRequest) {
     if (!citySlug || !month) {
       return NextResponse.json({ error: 'citySlug and month required' }, { status: 400 });
     }
+
+    // Shape checks + shared throttle (see lib/syncGuard.ts).
+    const blocked = await guardSync('bandsintown', citySlug, month);
+    if (blocked) return blocked;
 
     const nextMonth = dayjs(`${month}-01`).add(1, 'month').format('YYYY-MM');
 
@@ -32,7 +38,7 @@ export async function POST(request: NextRequest) {
     const scraperBase = process.env.DICE_SCRAPER_URL ?? 'http://localhost:8081';
     const scrapeRes = await fetch(`${scraperBase}/scrape-bandsintown`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: scraperHeaders(),
       body: JSON.stringify({ city: citySlug.replace(/-/g, ' ') }),
     });
 

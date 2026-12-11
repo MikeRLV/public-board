@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { guardSync } from '@/lib/syncGuard';
+import { scraperHeaders } from '@/lib/serverAuth';
 
 // Vegas Underground only covers Las Vegas.
 const LV_SLUGS = ['las-vegas', 'las-vegas-nv'];
@@ -26,6 +28,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'month required' }, { status: 400 });
     }
 
+    // Shape checks + shared throttle (see lib/syncGuard.ts).
+    const blocked = await guardSync('vegas-underground', citySlug, month);
+    if (blocked) return blocked;
+
     console.log(`[VU] Triggering scrape: ${month}`);
 
     // The Python scraper runs the full VU scrape + FlareSolverr enrich +
@@ -34,7 +40,7 @@ export async function POST(request: NextRequest) {
     const scraperBase = process.env.DICE_SCRAPER_URL ?? 'http://localhost:8081';
     const scrapeRes = await fetchWithRetry(`${scraperBase}/scrape-vegas-underground`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: scraperHeaders(),
       body: JSON.stringify({ city: 'las vegas', month }),
     });
 

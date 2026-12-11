@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { guardSync } from '@/lib/syncGuard';
+import { scraperHeaders } from '@/lib/serverAuth';
 
 // Retry once on 502 with random jitter (cloudflared burst saturation).
 async function fetchWithRetry(url: string, options: RequestInit): Promise<Response> {
@@ -19,6 +21,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'citySlug and month required' }, { status: 400 });
     }
 
+    // Shape checks + shared throttle (see lib/syncGuard.ts).
+    const blocked = await guardSync('dice', citySlug, month);
+    if (blocked) return blocked;
+
     console.log(`[DICE] Triggering scrape: ${citySlug} ${month}`);
 
     // The Python scraper does the full DICE scrape + Supabase upsert as a
@@ -26,7 +32,7 @@ export async function POST(request: NextRequest) {
     const scraperBase = process.env.DICE_SCRAPER_URL ?? 'http://localhost:8081';
     const scrapeRes = await fetchWithRetry(`${scraperBase}/scrape-dice`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: scraperHeaders(),
       body: JSON.stringify({ city: citySlug.replace(/-/g, ' '), month }),
     });
 

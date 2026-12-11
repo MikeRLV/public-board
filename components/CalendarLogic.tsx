@@ -13,6 +13,7 @@ import { TutorialOverlay } from "./TutorialOverlay";
 import { PostEventModal } from "./PostEventModal";
 import { BrowseModal } from "./BrowseModal";
 import { BANNED_WORDS_SET } from "../lib/bannedWords";
+import { castVote } from "../lib/castVote";
 
 const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!);
 
@@ -145,12 +146,7 @@ export function CalendarLogic({ city, initialLocals = [], initialTags = [] }: { 
 
       const tags = formState.tags.split(',').map(t => slugify(t)).filter(t => t !== "");
       for (const t of tags) {
-        await supabase.rpc('vote_on_tag', {
-          target_flyer_id: flyerId,
-          target_tag_name: t,
-          vote_val: 1,
-          voter_id: userId
-        });
+        await castVote(flyerId, t, 1);
       }
 
       if (wasDuplicate) alert("This event was already posted, so your LoCALs and tags were added to it.");
@@ -242,11 +238,12 @@ export function CalendarLogic({ city, initialLocals = [], initialTags = [] }: { 
             onVote={async (flyerId: string, tagName: string, voteVal: number) => {
               if (!flyerId || !tagName) { fetchEvents(); return; }
 
-              const userId = localStorage.getItem("local_user_id");
+              // Votes go through /api/vote: the server identifies the voter by network
+              // and rate-limits, so the browser cannot invent voters.
 
               // Spam is always single flyer, no lock
               if (tagName === 'spam') {
-                await supabase.rpc('vote_on_tag', { target_flyer_id: flyerId, target_tag_name: 'spam', vote_val: 1, voter_id: userId });
+                await castVote(flyerId, 'spam', 1);
                 fetchEvents();
                 return;
               }
@@ -260,15 +257,10 @@ export function CalendarLogic({ city, initialLocals = [], initialTags = [] }: { 
               // Block if already voted the same direction
               if (prevVote !== null && parseInt(prevVote) === voteVal) return;
 
-              // Send raw voteVal — the RPC tracks per-voter and handles its own delta
-              await supabase.rpc('vote_on_tag', {
-                target_flyer_id: flyerId,
-                target_tag_name: tagName,
-                vote_val: voteVal,
-                voter_id: userId
-              });
+              // Send raw voteVal — the vote function tracks per-voter and handles its own delta
+              const recorded = await castVote(flyerId, tagName, voteVal === -1 ? -1 : 1);
 
-              localStorage.setItem(lockKey, voteVal.toString());
+              if (recorded) localStorage.setItem(lockKey, voteVal.toString());
               fetchEvents();
             }}
             weightedTags={weightedTags} 

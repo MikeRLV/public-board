@@ -399,7 +399,11 @@ export function useCalendarData(city: string, currentDate: dayjs.Dayjs, initialL
       if (hasTMDuplicate(e)) return false;
 
       const totalVotes = e.flyer_tags?.reduce((acc: number, ft: any) => acc + Math.max(0, ft.vote_count || 0), 0) || 0;
-      const isSpam = totalVotes > 0 && ((e.flyer_tags?.find((ft: any) => slugify(ft.tags.name) === 'spam')?.vote_count || 0) / totalVotes >= 0.25);
+      // Hidden as spam only when at least 3 separate networks reported it AND those
+      // reports are a quarter of all its tag votes. (It used to be the ratio alone, so
+      // a single report hid any event with three or fewer tag votes.)
+      const spamVotes = e.flyer_tags?.find((ft: any) => slugify(ft.tags.name) === 'spam')?.vote_count || 0;
+      const isSpam = spamVotes >= 3 && totalVotes > 0 && spamVotes / totalVotes >= 0.25;
       if (isSpam && !showSpam) return false;
 
       const eventTags = e.flyer_tags?.map((ft: any) => slugify(ft.tags.name)) || [];

@@ -4,6 +4,8 @@ import { createPortal } from "react-dom";
 import dayjs from "dayjs";
 import isSameOrAfter from "dayjs/plugin/isSameOrAfter";
 import { createClient } from "@supabase/supabase-js";
+import { castVote } from "../lib/castVote";
+import { linkInfo } from "../lib/ticketLinks";
 
 dayjs.extend(isSameOrAfter);
 
@@ -23,11 +25,14 @@ const renderDescriptionWithLinks = (text: string, isEmbed = false) => {
   const parts = text.split(urlRegex);
   return parts.map((part, i) => {
     if (part.match(urlRegex)) {
+      // Links typed into a description can point anywhere, so show the destination.
+      const link = linkInfo(part);
+      if (!link) return part;
       return (
-        <a key={i} href={part} target="_blank" rel="noopener noreferrer"
+        <a key={i} href={link.href} target="_blank" rel="noopener noreferrer"
           className="text-[var(--primary)] font-bold underline hover:opacity-80 transition-opacity"
           onClick={ev => ev.stopPropagation()}>
-          {isEmbed ? 'TICKET LINK' : 'TICKET LINK (EXTERNAL SITE, PROCEED WITH CAUTION)'}
+          {isEmbed ? `LINK → ${link.host}` : `LINK → ${link.host} (EXTERNAL SITE, PROCEED WITH CAUTION)`}
         </a>
       );
     }
@@ -245,27 +250,14 @@ export function DayDetailsModal({ activeDay, events, onClose, onVote, onPostClic
   const handleAddTag = async (flyerId: string) => {
     const val = tagInput[flyerId]?.trim().toLowerCase().replace(/[\s_]+/g, "-");
     if (!val) return;
-    const userId = localStorage.getItem("local_user_id");
-
     const thisEvent = events.find((e: any) => e.id === flyerId);
     const lockKey = thisEvent ? `voted:${thisEvent.title.toLowerCase()}:${val}` : null;
 
-    const { data: siblings } = thisEvent
-      ? await supabase.from('flyers').select('id').eq('title', thisEvent.title)
-      : { data: [{ id: flyerId }] };
+    // The server applies the tag to every listing of the same show (same title),
+    // identifies the voter by network and rate-limits (see app/api/vote/route.ts).
+    const recorded = await castVote(flyerId, val, 1, true);
 
-    const targets = siblings?.length ? siblings : [{ id: flyerId }];
-
-    await Promise.all(targets.map((f: any) =>
-      supabase.rpc('vote_on_tag', {
-        target_flyer_id: f.id,
-        target_tag_name: val,
-        vote_val: 1,
-        voter_id: userId
-      })
-    ));
-
-    if (lockKey) localStorage.setItem(lockKey, '1');
+    if (recorded && lockKey) localStorage.setItem(lockKey, '1');
     setTagInput(prev => ({ ...prev, [flyerId]: "" }));
     onVote();
   };
@@ -371,13 +363,25 @@ export function DayDetailsModal({ activeDay, events, onClose, onVote, onPostClic
                         <span style={{ color: 'var(--primary)', opacity: 0.5 }} className="mr-2">PRICE:</span>
                         <span className="text-[var(--text-main)] uppercase">{e.price || 'See site'}</span>
                       </div>
-                      {e.ticket_url && (
-                        <a href={e.ticket_url} target="_blank" rel="noopener noreferrer"
-                          style={{ ...scaled(11), backgroundColor: 'var(--primary)', color: 'var(--bg-main)' }}
-                          className="self-start px-3 py-1.5 font-black uppercase tracking-tighter hover:opacity-80 transition-opacity">
-                          GET TICKETS →
-                        </a>
-                      )}
+                      {(() => {
+                        // Known ticket sellers get the solid button; any other site gets a
+                        // plainer outlined link. Either way the destination is shown.
+                        const link = linkInfo(e.ticket_url);
+                        if (!link) return null;
+                        return link.known ? (
+                          <a href={link.href} target="_blank" rel="noopener noreferrer"
+                            style={{ ...scaled(11), backgroundColor: 'var(--primary)', color: 'var(--bg-main)' }}
+                            className="self-start px-3 py-1.5 font-black uppercase tracking-tighter hover:opacity-80 transition-opacity">
+                            GET TICKETS → <span className="lowercase">{link.host}</span>
+                          </a>
+                        ) : (
+                          <a href={link.href} target="_blank" rel="noopener noreferrer"
+                            style={{ ...scaled(11), borderColor: 'var(--primary)', color: 'var(--primary)' }}
+                            className="self-start border px-3 py-1.5 font-black uppercase tracking-tighter hover:opacity-80 transition-opacity">
+                            EVENT LINK → <span className="lowercase">{link.host}</span>
+                          </a>
+                        );
+                      })()}
                     </div>
                     <div className="relative group">
                       {e.image_url ? (

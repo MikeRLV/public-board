@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { guardSync } from '@/lib/syncGuard';
 import dayjs from 'dayjs';
 import { extractTags } from '@/lib/extractTags';
 import { supabaseServer as supabase } from '@/lib/supabaseServer';
@@ -156,6 +157,10 @@ export async function POST(request: NextRequest) {
     if (!citySlug || !month) {
       return NextResponse.json({ error: 'citySlug and month required' }, { status: 400 });
     }
+
+    // Shape checks + shared throttle (see lib/syncGuard.ts).
+    const blocked = await guardSync('ticketmaster', citySlug, month);
+    if (blocked) return blocked;
 
     const nextMonth = dayjs(`${month}-01`).add(1, 'month').format('YYYY-MM');
 

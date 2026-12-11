@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { guardSync } from '@/lib/syncGuard';
+import { scraperHeaders } from '@/lib/serverAuth';
 import { createClient } from '@supabase/supabase-js';
 
 const supabase = createClient(
@@ -26,6 +28,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'citySlug and month required' }, { status: 400 });
     }
 
+    // Shape checks + shared throttle (see lib/syncGuard.ts).
+    const blocked = await guardSync('eventbrite', citySlug, month);
+    if (blocked) return blocked;
+
     console.log(`[EB] Triggering scrape: ${citySlug} ${month}`);
 
     // The Python scraper runs the full Eventbrite scrape + Supabase upsert as a
@@ -34,7 +40,7 @@ export async function POST(request: NextRequest) {
     const scraperBase = process.env.DICE_SCRAPER_URL ?? 'http://localhost:8081';
     const scrapeRes = await fetchWithRetry(`${scraperBase}/scrape-eventbrite`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: scraperHeaders(),
       body: JSON.stringify({ city: citySlug.replace(/-/g, ' '), month }),
     });
 
