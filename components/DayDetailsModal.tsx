@@ -282,6 +282,44 @@ export function DayDetailsModal({ activeDay, events, onClose, onVote, onPostClic
     }
   };
 
+  // Date navigator: the open day in the middle, with themed Previous / Next buttons
+  // that name the day they lead to. Buttons appear only when the parent can change
+  // the day (onChangeDay).
+  const day = dayjs(activeDay);
+  const isToday = day.isSame(dayjs(), 'day');
+  const canNavigate = typeof onChangeDay === 'function';
+  const navButtonClass =
+    "group flex items-center gap-2 h-11 md:h-12 px-3 md:px-5 shrink-0 border rounded-sm font-black uppercase tracking-tighter leading-none whitespace-nowrap " +
+    "border-[var(--primary)] text-[var(--primary)] bg-[var(--primary)]/5 " +
+    "hover:bg-[var(--primary)] hover:text-[var(--bg-main)] active:scale-95 transition-all";
+  const dateNavigator = (
+    <div className="flex items-center justify-between md:justify-center gap-2 md:gap-6 w-full md:w-auto">
+      {canNavigate && (
+        <button onClick={() => goToDay(-1)} aria-label={`Previous date, ${day.subtract(1, 'day').format('dddd, MMMM D')}`}
+          style={scaled(13)} className={navButtonClass}>
+          <span aria-hidden className="text-2xl leading-none -mt-1 transition-transform group-hover:-translate-x-0.5">‹</span>
+          <span>{day.subtract(1, 'day').format('ddd D')}</span>
+        </button>
+      )}
+      <div className="flex flex-col items-center text-center min-w-0 md:min-w-[220px]">
+        <span style={scaled(10)} className="text-[var(--text-muted)] uppercase tracking-[0.3em] font-black leading-none mb-1.5">
+          {isToday ? `Today · ${day.format('dddd')}` : day.format('dddd')}
+        </span>
+        <span style={{ fontSize: 'calc(clamp(18px, 5vw, 26px) * var(--text-scale, 1))', color: 'var(--primary)' }}
+          className="font-black uppercase tracking-tighter leading-none whitespace-nowrap">
+          {day.format('MMM D, YYYY')}
+        </span>
+      </div>
+      {canNavigate && (
+        <button onClick={() => goToDay(1)} aria-label={`Next date, ${day.add(1, 'day').format('dddd, MMMM D')}`}
+          style={scaled(13)} className={navButtonClass}>
+          <span>{day.add(1, 'day').format('ddd D')}</span>
+          <span aria-hidden className="text-2xl leading-none -mt-1 transition-transform group-hover:translate-x-0.5">›</span>
+        </button>
+      )}
+    </div>
+  );
+
   return (
     <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/80 backdrop-blur-sm p-2 md:p-4 font-mono" onClick={onClose}>
       <div
@@ -292,38 +330,20 @@ export function DayDetailsModal({ activeDay, events, onClose, onVote, onPostClic
         onTouchEnd={handleTouchEnd}
         onTouchCancel={() => { touchStart.current = null; }}
       >
-        <div className="flex justify-between items-center p-4 border-b border-white/10 bg-black/40 shrink-0">
-          <div className="flex flex-col">
-            <div style={{ border: '1px solid var(--primary)', display: 'inline-block' }} className="px-3 py-1 mb-1">
+        {/* Header: title, the date navigator, close. On phones the navigator gets its
+            own full-width row. Colours come from the theme variables. */}
+        <div className="border-b border-white/10 bg-black/40 shrink-0 px-4 py-3 md:px-6 md:py-4">
+          <div className="flex items-center justify-between gap-3">
+            <div style={{ border: '1px solid var(--primary)' }} className="px-3 py-1 shrink-0">
               <h2 style={{ ...scaled(18), color: 'var(--primary)' }} className="font-bold uppercase leading-none">Event Info</h2>
             </div>
-            <span style={scaled(10)} className="text-[var(--text-muted)] uppercase tracking-widest mt-1">
-              {dayjs(activeDay).format('MMMM D, YYYY')}
-            </span>
+            <div className="hidden md:flex flex-1 justify-center min-w-0">{dateNavigator}</div>
+            <button onClick={onClose} aria-label="Close"
+              className="w-11 h-11 shrink-0 flex items-center justify-center text-3xl leading-none text-[var(--text-muted)] hover:text-[var(--primary)] transition-colors">
+              ×
+            </button>
           </div>
-          <div className="flex items-center gap-2 md:gap-3">
-            {typeof onChangeDay === 'function' && (
-              <>
-                <button
-                  onClick={() => goToDay(-1)}
-                  aria-label="Previous date"
-                  style={{ ...scaled(10), borderColor: 'var(--border-color)' }}
-                  className="border rounded-sm px-2.5 py-1.5 md:px-3 font-black uppercase tracking-tighter text-[var(--text-muted)] hover:text-[var(--primary)] hover:border-[var(--primary)] transition-colors whitespace-nowrap"
-                >
-                  &lt;<span className="hidden md:inline"> Previous Date</span>
-                </button>
-                <button
-                  onClick={() => goToDay(1)}
-                  aria-label="Next date"
-                  style={{ ...scaled(10), borderColor: 'var(--border-color)' }}
-                  className="border rounded-sm px-2.5 py-1.5 md:px-3 font-black uppercase tracking-tighter text-[var(--text-muted)] hover:text-[var(--primary)] hover:border-[var(--primary)] transition-colors whitespace-nowrap"
-                >
-                  <span className="hidden md:inline">Next Date </span>&gt;
-                </button>
-              </>
-            )}
-            <button onClick={onClose} aria-label="Close" className="text-2xl text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors leading-none ml-1">×</button>
-          </div>
+          <div className="md:hidden mt-3">{dateNavigator}</div>
         </div>
 
         <div ref={scrollRef} className="flex-1 overflow-y-auto pt-1 px-4 pb-4 md:px-8 md:pb-8 space-y-8 md:space-y-12 custom-scrollbar">

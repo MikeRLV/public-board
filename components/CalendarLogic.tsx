@@ -5,6 +5,7 @@ import { createClient } from "@supabase/supabase-js";
 import { useRouter } from "next/navigation";
 import { useCalendarData } from "../hooks/useCalendarData"; 
 import { useBackToClose } from "../hooks/useBackToClose";
+import { useNearbyLocal } from "../hooks/useNearbyLocal";
 import { Sidebar } from "./Sidebar"; 
 import { CalendarHeader } from "./CalendarHeader";
 import { CalendarGrid } from "./CalendarGrid";
@@ -55,6 +56,14 @@ export function CalendarLogic({ city, initialLocals = [], initialTags = [] }: { 
   // leave that alone (turning Show All on would flip those tags into EXCLUDE).
   const showAllForNewLocal = () => {
     if (activeTags.length === 0) setShowAllEvents(true);
+  };
+
+  // "Near you" LoCAL suggestion for new visitors (see hooks/useNearbyLocal.ts).
+  const { nearby, dismissNearby } = useNearbyLocal(activeTowns);
+  const addNearby = () => {
+    if (!nearby) return;
+    setActiveTowns([...activeTowns, nearby.slug]);
+    showAllForNewLocal();
   };
 
   // Day pop-up navigation (Previous / Next buttons, swipe on phones). Events load a
@@ -183,10 +192,13 @@ export function CalendarLogic({ city, initialLocals = [], initialTags = [] }: { 
           }}
           activeTags={activeTags} 
           setActiveTags={setActiveTags}
+          nearby={nearby}
+          onAddNearby={addNearby}
+          onDismissNearby={dismissNearby}
         />
         
         {activeTowns.length === 0 && !city ? (
-          <TutorialOverlay />
+          <TutorialOverlay nearby={nearby} onAddNearby={addNearby} />
         ) : (
           <CalendarGrid 
             currentDate={currentDate} 

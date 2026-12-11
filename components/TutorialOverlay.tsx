@@ -1,6 +1,6 @@
 "use client";
 
-export function TutorialOverlay() {
+export function TutorialOverlay({ nearby = null, onAddNearby }: { nearby?: { name: string; kind: string } | null; onAddNearby?: () => void }) {
   return (
     <div className="flex-1 relative bg-neutral-900/20 font-mono">
 
@@ -35,10 +35,31 @@ export function TutorialOverlay() {
       {/* Mobile — stacked cards with arrow pointing to beehive */}
       <div className="flex md:hidden flex-col gap-6 p-6 pt-8">
 
+        {/* "Near you" shortcut for new visitors (phones; desktop shows it in the header) */}
+        {nearby && (
+          <div style={{ borderColor: 'var(--primary)', backgroundColor: 'var(--bg-main)' }}
+            className="border rounded-sm px-6 py-5 flex flex-col items-center gap-3 text-center">
+            <p style={{ color: 'var(--primary)', fontSize: 'calc(14px * var(--text-scale, 1))' }}
+              className="font-black uppercase tracking-tighter leading-tight">
+              📍 Looks like you&apos;re near {nearby.name}
+            </p>
+            <button onClick={onAddNearby}
+              style={{ backgroundColor: 'var(--primary)', color: 'var(--bg-main)', fontSize: 'calc(13px * var(--text-scale, 1))' }}
+              className="w-full px-4 py-3 rounded-sm font-black uppercase tracking-tighter active:scale-95 transition-transform">
+              Show {nearby.name} events
+            </button>
+            {nearby.kind === 'own-city' && (
+              <p style={{ fontSize: 'calc(10px * var(--text-scale, 1))' }} className="text-[var(--text-muted)] uppercase tracking-widest font-bold">
+                New LoCAL: events load on first visit
+              </p>
+            )}
+          </div>
+        )}
+
         {/* LoCAL card with arrow pointing up-left to beehive */}
         <div className="relative">
-          {/* Arrow pointing up-left */}
-          <div className="absolute -top-6 left-4 flex flex-col items-center">
+          {/* Arrow pointing up-left (hidden when the near-you card sits above) */}
+          <div className={`absolute -top-6 left-4 flex-col items-center ${nearby ? 'hidden' : 'flex'}`}>
             <div style={{ borderBottomColor: 'var(--primary)' }}
               className="w-0 h-0 border-l-[8px] border-l-transparent border-r-[8px] border-r-transparent border-b-[14px] opacity-70" />
             <div style={{ backgroundColor: 'var(--primary)' }} className="w-0.5 h-4 opacity-70" />

@@ -52,7 +52,7 @@ function ThemeLab({ customColors, onColorChange, onApplyPreset, theme, setTheme,
 }
 
 // 2. MAIN HEADER
-export function CalendarHeader({ currentDate, setCurrentDate, isSyncing = false, activeTowns = [], onMenuClick, setActiveTowns, onRefresh, ...props }: any) {
+export function CalendarHeader({ currentDate, setCurrentDate, isSyncing = false, activeTowns = [], onMenuClick, setActiveTowns, onRefresh, nearby = null, onAddNearby, onDismissNearby, ...props }: any) {
   const [isPickerOpen, setIsPickerOpen] = useState(false);
   const pickerRef = useRef<HTMLDivElement>(null);
   
@@ -156,6 +156,36 @@ export function CalendarHeader({ currentDate, setCurrentDate, isSyncing = false,
                 {town.replace(/-/g, ' ')}
               </span>
             ))}
+
+            {/* "Near you" suggestion for new visitors: one tap adds the LoCAL, the
+                small x dismisses it for good. Solid and larger while no LoCAL is
+                selected (empty calendar), a dashed chip once there is one. */}
+            {nearby && (
+              <span className="inline-flex items-stretch max-w-full">
+                <button
+                  onClick={onAddNearby}
+                  title={`Show events in ${nearby.name}`}
+                  style={scaled ? scaled(activeTowns.length === 0 ? 13 : 11.5) : undefined}
+                  className={`font-black uppercase tracking-tighter truncate transition-all active:scale-95 ${
+                    activeTowns.length === 0
+                      ? 'px-3 py-1.5 bg-[var(--primary)] text-[var(--bg-main)] border border-[var(--primary)] hover:opacity-85 max-w-[240px]'
+                      : 'px-2 py-0.5 border border-dashed border-[var(--primary)] text-[var(--primary)] hover:bg-[var(--primary)] hover:text-[var(--bg-main)] max-w-[190px]'
+                  }`}
+                >
+                  <span aria-hidden>📍 </span>
+                  <span className="hidden md:inline">Near you: </span>
+                  {nearby.name} +
+                </button>
+                <button
+                  onClick={onDismissNearby}
+                  aria-label={`Don't suggest ${nearby.name}`}
+                  title="Don't suggest this"
+                  className="px-1.5 border border-l-0 border-dashed border-[var(--primary)] text-[var(--text-muted)] hover:text-[var(--primary)] transition-colors leading-none"
+                >
+                  ×
+                </button>
+              </span>
+            )}
           </div>
 
           {/* Absolutely positioned so toggling the spinner never pushes the
