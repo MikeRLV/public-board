@@ -176,7 +176,6 @@ export function CalendarHeader({ currentDate, setCurrentDate, isSyncing = false,
                         : 'px-2 py-0.5 border border-dashed border-[var(--primary)] text-[var(--primary)] hover:bg-[var(--primary)] hover:text-[var(--bg-main)] max-w-[190px]'
                     }`}
                   >
-                    <span aria-hidden>📍 </span>
                     <span className="hidden md:inline">Near you: </span>
                     {nearby.name} +
                   </button>

@@ -43,7 +43,7 @@ export function TutorialOverlay({ nearby = null, onAddNearby, onLocate, locating
           className="border rounded-sm px-6 py-5 flex flex-col items-center gap-3 text-center">
           <p style={{ color: 'var(--primary)', fontSize: 'calc(14px * var(--text-scale, 1))' }}
             className="font-black uppercase tracking-tighter leading-tight">
-            {nearby ? <>📍 Looks like you&apos;re near {nearby.name}</> : <>📍 Find events near you</>}
+            {nearby ? <>Looks like you&apos;re near {nearby.name}</> : <>Find events near you</>}
           </p>
           {nearby && (
             <button onClick={onAddNearby}
