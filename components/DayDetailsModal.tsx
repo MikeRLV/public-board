@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import dayjs from "dayjs";
 import isSameOrAfter from "dayjs/plugin/isSameOrAfter";
 import { createClient } from "@supabase/supabase-js";
-import { castVote } from "../lib/castVote";
+import { castVote, addLocal } from "../lib/castVote";
 import { linkInfo } from "../lib/ticketLinks";
 
 dayjs.extend(isSameOrAfter);
@@ -269,10 +269,9 @@ export function DayDetailsModal({ activeDay, events, onClose, onVote, onPostClic
     if (!targetLocal || projecting[e.id]) return;
     setProjecting(prev => ({ ...prev, [e.id]: true }));
     try {
-      // Goes through a database function that can only append one valid LoCAL, so the
-      // browser never needs permission to update events (sql/lockdown_public_writes.sql).
-      const { error } = await supabase.rpc('add_flyer_local', { target_flyer_id: e.id, local_slug: targetLocal });
-      if (error) throw error;
+      // Goes through the server (/api/add-local), which can only append one valid
+      // LoCAL and is rate limited; the browser has no permission to update events.
+      await addLocal(e.id, targetLocal);
       alert(`Event added to ${targetLocal.replace(/-/g, ' ')} LoCAL.`);
       setNewLocalInput(prev => ({ ...prev, [e.id]: "" }));
       onVote();

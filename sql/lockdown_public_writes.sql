@@ -179,3 +179,95 @@ create policy "Public can post a flyer" on public.flyers
 
 -- Since Part B, /api/notion-webhook can no longer write (it has no authentication and
 -- must never be given the secret key). Delete that route if it is no longer used.
+
+
+-- =========================================================================
+-- PART C   APPLIED 2026-12-11. Server-side throttles used by the API routes.
+--          Both tables have row-level security on and no rules, and both functions
+--          are executable by the service role only, so only the server can use them.
+-- =========================================================================
+
+-- C1. One sync per source + city + month per 10 minutes for ALL visitors, with a
+--     global cap of 300 claims per minute (lib/syncGuard.ts).
+create table if not exists public.sync_log (
+  source    text not null,
+  city_slug text not null,
+  month     text not null,
+  last_run  timestamptz not null default now(),
+  primary key (source, city_slug, month)
+);
+alter table public.sync_log enable row level security;
+
+create or replace function public.claim_sync(p_source text, p_city text, p_month text)
+returns boolean
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  recent int;
+begin
+  if exists (select 1 from sync_log s
+             where s.source = p_source and s.city_slug = p_city and s.month = p_month
+               and s.last_run > now() - interval '10 minutes') then
+    return false;
+  end if;
+  select count(*) into recent from sync_log s where s.last_run > now() - interval '1 minute';
+  if recent >= 300 then
+    return false;
+  end if;
+  insert into sync_log (source, city_slug, month, last_run)
+  values (p_source, p_city, p_month, now())
+  on conflict (source, city_slug, month) do update set last_run = now();
+  return true;
+end;
+$$;
+revoke all on function public.claim_sync(text, text, text) from public, anon, authenticated;
+grant execute on function public.claim_sync(text, text, text) to service_role;
+
+-- C2. Generic fixed-window rate limiter (votes, "add to other LoCAL").
+--     Returns true while the bucket is within its limit.
+create table if not exists public.rate_limits (
+  bucket       text primary key,
+  window_start timestamptz not null default now(),
+  hits         integer not null default 0
+);
+alter table public.rate_limits enable row level security;
+
+create or replace function public.hit_rate_limit(p_bucket text, p_limit integer, p_window_seconds integer)
+returns boolean
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  cur int;
+begin
+  insert into rate_limits as r (bucket, window_start, hits)
+  values (p_bucket, now(), 1)
+  on conflict (bucket) do update
+    set hits = case when r.window_start < now() - make_interval(secs => p_window_seconds)
+                    then 1 else r.hits + 1 end,
+        window_start = case when r.window_start < now() - make_interval(secs => p_window_seconds)
+                            then now() else r.window_start end
+  returning r.hits into cur;
+  return cur <= p_limit;
+end;
+$$;
+revoke all on function public.hit_rate_limit(text, integer, integer) from public, anon, authenticated;
+grant execute on function public.hit_rate_limit(text, integer, integer) to service_role;
+
+-- C3. Exact-title lookups ("add tag" applies to every listing of a show) timed out
+--     for lack of an index.
+create index if not exists idx_flyers_title on public.flyers (title);
+
+
+-- =========================================================================
+-- PART D   APPLIED 2026-12-11, after the site moved voting and "add to other LoCAL"
+--          to /api/vote and /api/add-local. The browser can no longer call these
+--          functions directly; only the server (service role) and the scrapers can.
+-- =========================================================================
+revoke execute on function public.vote_on_tag(uuid, text, integer, text) from public, anon, authenticated;
+grant  execute on function public.vote_on_tag(uuid, text, integer, text) to service_role;
+revoke execute on function public.add_flyer_local(uuid, text) from public, anon, authenticated;
+grant  execute on function public.add_flyer_local(uuid, text) to service_role;

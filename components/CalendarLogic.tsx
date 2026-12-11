@@ -13,7 +13,7 @@ import { TutorialOverlay } from "./TutorialOverlay";
 import { PostEventModal } from "./PostEventModal";
 import { BrowseModal } from "./BrowseModal";
 import { BANNED_WORDS_SET } from "../lib/bannedWords";
-import { castVote } from "../lib/castVote";
+import { castVote, addLocal } from "../lib/castVote";
 
 const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!);
 
@@ -93,11 +93,10 @@ export function CalendarLogic({ city, initialLocals = [], initialTags = [] }: { 
     };
     const mergeInto = async (existing: { id: string; city_slug: string[] | string | null }) => {
       const current = Array.isArray(existing.city_slug) ? existing.city_slug : (existing.city_slug ? [existing.city_slug] : []);
-      // Adds one LoCAL at a time through a database function, so the browser never
-      // needs permission to update events directly (see sql/lockdown_public_writes.sql).
+      // Adds one LoCAL at a time through the server (/api/add-local), so the browser
+      // never needs permission to update events directly.
       for (const local of localsArray.filter(l => !current.includes(l))) {
-        const { error } = await supabase.rpc('add_flyer_local', { target_flyer_id: existing.id, local_slug: local });
-        if (error) throw error;
+        await addLocal(existing.id, local);
       }
       return existing.id;
     };
