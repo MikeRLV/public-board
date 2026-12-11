@@ -203,7 +203,8 @@ export async function POST(request: NextRequest) {
     const flyersForDB = flyers.map(({ _tags, ...f }) => ({ ...f, is_cached: false }));
 
     const UPSERT_BATCH = 200;
-    const VOTE_BATCH = 40;
+    const TAG_CHUNK = 400;     // tags per import_tags call
+    const TAG_PARALLEL = 3;    // calls in flight at once
 
     const upserted: { id: string; external_id: string }[] = [];
     for (let i = 0; i < flyersForDB.length; i += UPSERT_BATCH) {
@@ -219,21 +220,22 @@ export async function POST(request: NextRequest) {
     }
 
     if (upserted.length > 0) {
-      // Tag votes, a limited number at a time
-      const tagInserts = upserted.flatMap((row) =>
-        (tagsByExternalId.get(row.external_id) || []).map((tagName) => ({ flyerId: row.id, tagName }))
+      // Tags: one database call per chunk (import_tags casts each tag as the
+      // 'ticketmaster-import' voter), a few chunks at a time. This was one request
+      // per tag, which took most of the function's 60 s on a busy month.
+      const tagItems = upserted.flatMap((row) =>
+        (tagsByExternalId.get(row.external_id) || []).map((tag) => ({ flyer_id: row.id, tag }))
       );
-      for (let i = 0; i < tagInserts.length; i += VOTE_BATCH) {
-        await Promise.allSettled(
-          tagInserts.slice(i, i + VOTE_BATCH).map(({ flyerId, tagName }) =>
-            supabase.rpc('vote_on_tag', {
-              target_flyer_id: flyerId,
-              target_tag_name: tagName,
-              vote_val: 1,
-              voter_id: 'ticketmaster-import',
-            })
+      const chunks: { flyer_id: string; tag: string }[][] = [];
+      for (let i = 0; i < tagItems.length; i += TAG_CHUNK) chunks.push(tagItems.slice(i, i + TAG_CHUNK));
+      for (let i = 0; i < chunks.length; i += TAG_PARALLEL) {
+        const results = await Promise.all(
+          chunks.slice(i, i + TAG_PARALLEL).map((items) =>
+            supabase.rpc('import_tags', { p_items: items, p_voter: 'ticketmaster-import' })
           )
         );
+        const failed = results.find((r) => r.error);
+        if (failed) console.error('Ticketmaster tag import failed:', failed.error?.message);
       }
 
       const ids = upserted.map((r) => r.id);
