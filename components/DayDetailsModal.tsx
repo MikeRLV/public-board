@@ -309,12 +309,12 @@ export function DayDetailsModal({ activeDay, events, onClose, onVote, onPostClic
         </button>
       )}
       <div className="flex flex-col items-center text-center min-w-0 md:min-w-[220px]">
-        <span style={scaled(10)} className="text-[var(--text-muted)] uppercase tracking-[0.3em] font-black leading-none mb-1.5">
-          {isToday ? `Today · ${day.format('dddd')}` : day.format('dddd')}
-        </span>
         <span style={{ fontSize: 'calc(clamp(18px, 5vw, 26px) * var(--text-scale, 1))', color: 'var(--primary)' }}
           className="font-black uppercase tracking-tighter leading-none whitespace-nowrap">
           {day.format('MMM D, YYYY')}
+        </span>
+        <span style={scaled(10)} className="text-[var(--text-muted)] uppercase tracking-[0.3em] font-black leading-none mt-1.5">
+          {isToday ? `Today · ${day.format('dddd')}` : day.format('dddd')}
         </span>
       </div>
       {canNavigate && (
