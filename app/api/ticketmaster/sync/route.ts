@@ -194,48 +194,58 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ status: 'no_events', citySlug, month, count: 0 });
     }
 
-    // Map and upsert — strip _tags before sending to DB
-    const flyers = tmEvents.map(e => mapTMEventToFlyer(e, citySlug));
-    const flyersForDB = flyers.map(({ _tags, ...f }) => f);
+    // Map and upsert in batches. (This used to be one request per event plus every
+    // tag vote fired at once, which ran past the 60 s function limit on a busy month.)
+    // Events without a start date cannot be placed on the calendar, and one such row
+    // would fail a whole batch, so they are dropped here.
+    const flyers = tmEvents.map(e => mapTMEventToFlyer(e, citySlug)).filter(f => f.event_date);
+    const tagsByExternalId = new Map<string, string[]>(flyers.map(f => [f.external_id, f._tags]));
+    const flyersForDB = flyers.map(({ _tags, ...f }) => ({ ...f, is_cached: false }));
 
-    const upserted: any[] = [];
-    for (const flyer of flyersForDB) {
+    const UPSERT_BATCH = 200;
+    const VOTE_BATCH = 40;
+
+    const upserted: { id: string; external_id: string }[] = [];
+    for (let i = 0; i < flyersForDB.length; i += UPSERT_BATCH) {
       const { data, error } = await supabase
         .from('flyers')
-        .upsert({ ...flyer, is_cached: false }, { onConflict: 'external_id' })
-        .select('id, external_id')
-        .single();
-      if (!error && data) upserted.push(data);
+        .upsert(flyersForDB.slice(i, i + UPSERT_BATCH), { onConflict: 'external_id' })
+        .select('id, external_id');
+      if (error) {
+        console.error('Ticketmaster batch upsert failed:', error.message);
+        continue;
+      }
+      if (data) upserted.push(...data);
     }
 
-    // Insert tags via vote_on_tag RPC for each event
     if (upserted.length > 0) {
-      const tagInserts = upserted.flatMap((row: any) => {
-        const original = flyers.find(f => f.external_id === row.external_id);
-        return (original?._tags || []).map((tagName: string) => ({
-          flyerId: row.id,
-          tagName,
-        }));
-      });
-
-      await Promise.allSettled(
-        tagInserts.map(({ flyerId, tagName }: any) =>
-          supabase.rpc('vote_on_tag', {
-            target_flyer_id: flyerId,
-            target_tag_name: tagName,
-            vote_val: 1,
-            voter_id: 'ticketmaster-import',
-          })
-        )
+      // Tag votes, a limited number at a time
+      const tagInserts = upserted.flatMap((row) =>
+        (tagsByExternalId.get(row.external_id) || []).map((tagName) => ({ flyerId: row.id, tagName }))
       );
+      for (let i = 0; i < tagInserts.length; i += VOTE_BATCH) {
+        await Promise.allSettled(
+          tagInserts.slice(i, i + VOTE_BATCH).map(({ flyerId, tagName }) =>
+            supabase.rpc('vote_on_tag', {
+              target_flyer_id: flyerId,
+              target_tag_name: tagName,
+              vote_val: 1,
+              voter_id: 'ticketmaster-import',
+            })
+          )
+        );
+      }
 
-      await supabase
-        .from('flyers')
-        .update({ is_cached: true, cached_at: new Date().toISOString() })
-        .in('id', upserted.map((r: any) => r.id));
+      const ids = upserted.map((r) => r.id);
+      for (let i = 0; i < ids.length; i += UPSERT_BATCH) {
+        await supabase
+          .from('flyers')
+          .update({ is_cached: true, cached_at: new Date().toISOString() })
+          .in('id', ids.slice(i, i + UPSERT_BATCH));
+      }
     }
 
-    return NextResponse.json({ status: 'synced', citySlug, month, count: flyers.length });
+    return NextResponse.json({ status: 'synced', citySlug, month, count: upserted.length });
 
   } catch (err: any) {
     console.error('Ticketmaster sync error:', err);

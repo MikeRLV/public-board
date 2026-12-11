@@ -13,7 +13,7 @@ import { TutorialOverlay } from "./TutorialOverlay";
 import { PostEventModal } from "./PostEventModal";
 import { BrowseModal } from "./BrowseModal";
 import { BANNED_WORDS_SET } from "../lib/bannedWords";
-import { castVote, addLocal } from "../lib/castVote";
+import { castVote } from "../lib/castVote";
 
 const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!);
 
@@ -81,81 +81,52 @@ export function CalendarLogic({ city, initialLocals = [], initialTags = [] }: { 
 
     if (localsArray.length === 0) return alert("Prohibited or empty LoCAL name.");
 
-    // Duplicate = same title (ignoring case/spacing) on the same date. A duplicate post
-    // adds its LoCALs and tags to the existing event instead of replacing it.
-    const normTitle = (t: string) => t.trim().replace(/\s+/g, ' ').toLowerCase();
-    const title = formState.title.trim().replace(/\s+/g, ' ');
-    const findExisting = async () => {
-      const { data } = await supabase.from('flyers')
-        .select('id, title, city_slug')
-        .eq('event_date', formState.date);
-      return data?.find(e => normTitle(e.title ?? '') === normTitle(title)) as { id: string; city_slug: string[] | string | null } | undefined;
-    };
-    const mergeInto = async (existing: { id: string; city_slug: string[] | string | null }) => {
-      const current = Array.isArray(existing.city_slug) ? existing.city_slug : (existing.city_slug ? [existing.city_slug] : []);
-      // Adds one LoCAL at a time through the server (/api/add-local), so the browser
-      // never needs permission to update events directly.
-      for (const local of localsArray.filter(l => !current.includes(l))) {
-        await addLocal(existing.id, local);
-      }
-      return existing.id;
+    // Posting goes through the server in two steps, both validated and rate limited
+    // there (the browser has no permission to write events or upload on its own):
+    //   1. /api/upload-url hands back a one-time slot for the flyer image;
+    //   2. /api/post-flyer creates the event, or, when the same title already exists
+    //      on that date, adds these LoCALs and tags to it instead.
+    const postJson = async (url: string, payload: unknown) => {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(data?.error ?? 'Something went wrong. Please try again.');
+      return data;
     };
 
     setIsUploading(true);
     try {
-      let flyerId: string;
-      let wasDuplicate = false;
-      const existing = await findExisting();
+      const ext = (formState.image.name.split('.').pop() || '').toLowerCase();
+      const slot = await postJson('/api/upload-url', { local: localsArray[0], ext });
 
-      if (existing) {
-        flyerId = await mergeInto(existing);
-        wasDuplicate = true;
-      } else {
-        const fileExt = formState.image.name.split('.').pop();
-        const fileName = `${localsArray[0]}/${Math.random().toString(36).slice(2)}.${fileExt}`;
-        const { error: uploadError } = await supabase.storage.from('flyers').upload(fileName, formState.image);
-        if (uploadError) throw uploadError;
-        const { data: urlData } = supabase.storage.from('flyers').getPublicUrl(fileName);
-
-        const { data: insertedData, error: insertError } = await supabase.from('flyers').insert({
-          city_slug: localsArray,
-          town_name: localsArray[0],
-          title,
-          location_name: formState.place,
-          price: formState.price,
-          description: formState.desc,
-          image_url: urlData.publicUrl,
-          event_date: formState.date,
-          event_start: dayjs(formState.date).hour(12).toISOString()
-        }).select('id');
-
-        if (insertError) {
-          // 23505 = unique violation: someone posted it moments ago, or the DB still
-          // enforces unique titles across all dates (see sql/flyers_dedupe_title_date.sql).
-          if (insertError.code !== '23505') throw insertError;
-          await supabase.storage.from('flyers').remove([fileName]);
-          const raced = await findExisting();
-          if (!raced) throw new Error(`An event called "${title}" already exists on another date.`);
-          flyerId = await mergeInto(raced);
-          wasDuplicate = true;
-        } else {
-          flyerId = insertedData[0].id;
-        }
-      }
+      const { error: uploadError } = await supabase.storage
+        .from('flyers')
+        .uploadToSignedUrl(slot.path, slot.token, formState.image);
+      if (uploadError) throw uploadError;
 
       const tags = formState.tags.split(',').map(t => slugify(t)).filter(t => t !== "");
-      for (const t of tags) {
-        await castVote(flyerId, t, 1);
-      }
+      const posted = await postJson('/api/post-flyer', {
+        title: formState.title,
+        locals: localsArray,
+        place: formState.place,
+        price: formState.price,
+        description: formState.desc,
+        date: formState.date,
+        imagePath: slot.path,
+        tags,
+      });
 
-      if (wasDuplicate) alert("This event was already posted, so your LoCALs and tags were added to it.");
+      if (posted.wasDuplicate) alert("This event was already posted, so your LoCALs and tags were added to it.");
       setFormState({ title: "", town: "", place: "", price: "", desc: "", date: "", tags: "", image: null, isAllAges: false, is18Plus: false, is21Plus: false });
-      setIsPostModalOpen(false); 
-      fetchEvents(); 
+      setIsPostModalOpen(false);
+      fetchEvents();
     } catch (err: any) {
       alert("Error: " + err.message);
-    } finally { 
-      setIsUploading(false); 
+    } finally {
+      setIsUploading(false);
     }
   };
 
