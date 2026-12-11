@@ -59,11 +59,20 @@ export function CalendarLogic({ city, initialLocals = [], initialTags = [] }: { 
   };
 
   // "Near you" LoCAL suggestion for new visitors (see hooks/useNearbyLocal.ts).
-  const { nearby, dismissNearby } = useNearbyLocal(activeTowns);
-  const addNearby = () => {
-    if (!nearby) return;
-    setActiveTowns([...activeTowns, nearby.slug]);
+  const { nearby, dismissNearby, locateNearby, locating, locateMessage, showLocate } = useNearbyLocal(activeTowns);
+  const addLocalSlug = (slug: string) => {
+    if (activeTowns.includes(slug)) return;
+    setActiveTowns([...activeTowns, slug]);
     showAllForNewLocal();
+  };
+  const addNearby = () => {
+    if (nearby) addLocalSlug(nearby.slug);
+  };
+  // The visitor asked for an exact location check (the browser asks permission first):
+  // add the LoCAL it finds straight away.
+  const locateAndAdd = async () => {
+    const found = await locateNearby();
+    if (found) addLocalSlug(found.slug);
   };
 
   // Day pop-up navigation (Previous / Next buttons, swipe on phones). Events load a
@@ -195,10 +204,14 @@ export function CalendarLogic({ city, initialLocals = [], initialTags = [] }: { 
           nearby={nearby}
           onAddNearby={addNearby}
           onDismissNearby={dismissNearby}
+          showLocate={showLocate}
+          onLocate={locateAndAdd}
+          locating={locating}
+          locateMessage={locateMessage}
         />
         
         {activeTowns.length === 0 && !city ? (
-          <TutorialOverlay nearby={nearby} onAddNearby={addNearby} />
+          <TutorialOverlay nearby={nearby} onAddNearby={addNearby} onLocate={locateAndAdd} locating={locating} locateMessage={locateMessage} />
         ) : (
           <CalendarGrid 
             currentDate={currentDate} 

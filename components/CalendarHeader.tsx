@@ -52,7 +52,7 @@ function ThemeLab({ customColors, onColorChange, onApplyPreset, theme, setTheme,
 }
 
 // 2. MAIN HEADER
-export function CalendarHeader({ currentDate, setCurrentDate, isSyncing = false, activeTowns = [], onMenuClick, setActiveTowns, onRefresh, nearby = null, onAddNearby, onDismissNearby, ...props }: any) {
+export function CalendarHeader({ currentDate, setCurrentDate, isSyncing = false, activeTowns = [], onMenuClick, setActiveTowns, onRefresh, nearby = null, onAddNearby, onDismissNearby, showLocate = false, onLocate, locating = false, locateMessage = '', ...props }: any) {
   const [isPickerOpen, setIsPickerOpen] = useState(false);
   const pickerRef = useRef<HTMLDivElement>(null);
   
@@ -157,33 +157,64 @@ export function CalendarHeader({ currentDate, setCurrentDate, isSyncing = false,
               </span>
             ))}
 
-            {/* "Near you" suggestion for new visitors: one tap adds the LoCAL, the
-                small x dismisses it for good. Solid and larger while no LoCAL is
-                selected (empty calendar), a dashed chip once there is one. */}
-            {nearby && (
+            {/* "Near you" for new visitors. The suggestion (an instant guess from the
+                visitor's IP address) adds the LoCAL in one tap; the target button runs
+                an exact location check instead (the browser asks permission first);
+                the x dismisses the suggestion for good. Solid and larger while no
+                LoCAL is selected (empty calendar), dashed chips once there is one. */}
+            {(nearby || showLocate) && (
               <span className="inline-flex items-stretch max-w-full">
-                <button
-                  onClick={onAddNearby}
-                  title={`Show events in ${nearby.name}`}
-                  style={scaled ? scaled(activeTowns.length === 0 ? 13 : 11.5) : undefined}
-                  className={`font-black uppercase tracking-tighter truncate transition-all active:scale-95 ${
-                    activeTowns.length === 0
-                      ? 'px-3 py-1.5 bg-[var(--primary)] text-[var(--bg-main)] border border-[var(--primary)] hover:opacity-85 max-w-[240px]'
-                      : 'px-2 py-0.5 border border-dashed border-[var(--primary)] text-[var(--primary)] hover:bg-[var(--primary)] hover:text-[var(--bg-main)] max-w-[190px]'
-                  }`}
-                >
-                  <span aria-hidden>📍 </span>
-                  <span className="hidden md:inline">Near you: </span>
-                  {nearby.name} +
-                </button>
-                <button
-                  onClick={onDismissNearby}
-                  aria-label={`Don't suggest ${nearby.name}`}
-                  title="Don't suggest this"
-                  className="px-1.5 border border-l-0 border-dashed border-[var(--primary)] text-[var(--text-muted)] hover:text-[var(--primary)] transition-colors leading-none"
-                >
-                  ×
-                </button>
+                {nearby && (
+                  <button
+                    onClick={onAddNearby}
+                    title={`Show events in ${nearby.name}`}
+                    style={scaled ? scaled(activeTowns.length === 0 ? 13 : 11.5) : undefined}
+                    className={`font-black uppercase tracking-tighter truncate transition-all active:scale-95 ${
+                      activeTowns.length === 0
+                        ? 'px-3 py-1.5 bg-[var(--primary)] text-[var(--bg-main)] border border-[var(--primary)] hover:opacity-85 max-w-[240px]'
+                        : 'px-2 py-0.5 border border-dashed border-[var(--primary)] text-[var(--primary)] hover:bg-[var(--primary)] hover:text-[var(--bg-main)] max-w-[190px]'
+                    }`}
+                  >
+                    <span aria-hidden>📍 </span>
+                    <span className="hidden md:inline">Near you: </span>
+                    {nearby.name} +
+                  </button>
+                )}
+                {showLocate && (
+                  <button
+                    onClick={onLocate}
+                    disabled={locating}
+                    aria-label="Use my exact location"
+                    title="Use my exact location (your browser will ask first)"
+                    style={scaled ? scaled(nearby ? 11.5 : 13) : undefined}
+                    className={`flex items-center gap-1.5 font-black uppercase tracking-tighter whitespace-nowrap transition-all active:scale-95 disabled:opacity-60 ${
+                      nearby
+                        ? 'px-2 border border-l-0 border-dashed border-[var(--primary)] text-[var(--primary)] hover:bg-[var(--primary)] hover:text-[var(--bg-main)]'
+                        : 'px-3 py-1.5 bg-[var(--primary)] text-[var(--bg-main)] border border-[var(--primary)] hover:opacity-85'
+                    }`}
+                  >
+                    <svg aria-hidden viewBox="0 0 24 24" className={`w-3.5 h-3.5 shrink-0 ${locating ? 'animate-spin' : ''}`} fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+                      <circle cx="12" cy="12" r="6" />
+                      <path d="M12 2v4M12 18v4M2 12h4M18 12h4" />
+                    </svg>
+                    {!nearby && <span>{locating ? 'Locating…' : 'Find a LoCAL near me'}</span>}
+                  </button>
+                )}
+                {nearby && (
+                  <button
+                    onClick={onDismissNearby}
+                    aria-label={`Don't suggest ${nearby.name}`}
+                    title="Don't suggest this"
+                    className="px-1.5 border border-l-0 border-dashed border-[var(--primary)] text-[var(--text-muted)] hover:text-[var(--primary)] transition-colors leading-none"
+                  >
+                    ×
+                  </button>
+                )}
+              </span>
+            )}
+            {locateMessage && (
+              <span style={scaled ? scaled(10) : undefined} className="basis-full text-center text-[var(--text-muted)] font-bold uppercase tracking-widest">
+                {locateMessage}
               </span>
             )}
           </div>
