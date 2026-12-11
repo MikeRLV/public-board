@@ -1,3 +1,8 @@
+-- SUPERSEDED 2026-12-11: do NOT run step 3 of this file. A unique index over ALL rows
+-- would break the importers, which legitimately repeat a title on a date. The rule
+-- now applies to user posts only: see PART E of lockdown_public_writes.sql
+-- (flyers_user_title_date_unique).
+--
 -- Duplicate events = same title (ignoring case/extra spaces) on the same date.
 --
 -- Replaces the old "title must be unique across all dates" rule, which made a

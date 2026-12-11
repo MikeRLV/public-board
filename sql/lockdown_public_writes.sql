@@ -271,3 +271,57 @@ revoke execute on function public.vote_on_tag(uuid, text, integer, text) from pu
 grant  execute on function public.vote_on_tag(uuid, text, integer, text) to service_role;
 revoke execute on function public.add_flyer_local(uuid, text) from public, anon, authenticated;
 grant  execute on function public.add_flyer_local(uuid, text) to service_role;
+
+
+-- =========================================================================
+-- PART E   APPLIED 2026-12-11, after posting moved to /api/upload-url and
+--          /api/post-flyer. From here the public key can only READ.
+-- =========================================================================
+
+-- E1. No more inserts into flyers with the public key: posts are validated, rate
+--     limited and written by the server.
+drop policy if exists "Public can post a flyer" on public.flyers;
+
+-- E2. No more uploads or file listing with the public key. The server hands out
+--     one-time signed upload slots; images are still served from their public URLs.
+drop policy if exists "Public Upload" on storage.objects;
+drop policy if exists "Public Access" on storage.objects;
+
+-- E3. One user post per title (ignoring case and spacing) per date. A safety net for
+--     the duplicate check in /api/post-flyer. Scoped to user posts on purpose:
+--     imports legitimately repeat a title on a date (several showtimes, or the same
+--     show from two sources; 6,756 such groups existed when this was written), so
+--     the all-rows index planned in flyers_dedupe_title_date.sql would break imports.
+create unique index if not exists flyers_user_title_date_unique
+  on public.flyers (lower(regexp_replace(btrim(title), '\s+', ' ', 'g')), event_date)
+  where external_id is null;
+
+
+-- =========================================================================
+-- PART F   APPLIED 2026-12-11. Bulk tag import for the Ticketmaster route.
+-- =========================================================================
+-- Casts +1 for every {flyer_id, tag} item as the given voter, in one call. An item
+-- that fails (unknown event, over-long tag) is skipped. Server only.
+create or replace function public.import_tags(p_items jsonb, p_voter text)
+returns integer
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  item jsonb;
+  n integer := 0;
+begin
+  for item in select * from jsonb_array_elements(p_items) loop
+    begin
+      perform vote_on_tag((item->>'flyer_id')::uuid, item->>'tag', 1, p_voter);
+      n := n + 1;
+    exception when others then
+      null;
+    end;
+  end loop;
+  return n;
+end;
+$$;
+revoke all on function public.import_tags(jsonb, text) from public, anon, authenticated;
+grant execute on function public.import_tags(jsonb, text) to service_role;
