@@ -26,7 +26,7 @@ const SYNC_TTL_MS = 10 * 60 * 1000;   // don't re-trigger a month's scrape withi
 const SCRAPE_WINDOW_MS = 90 * 1000;   // events may still be arriving this long after a trigger
 const syncKey = (citySlug: string, month: string) => `${citySlug}:${month}`;
 
-const PLATFORMS = ['dice', 'bandsintown', 'ntdlv', 'vegas-underground', 'eventbrite', 'punchup', 'humanitix'];
+const PLATFORMS = ['dice', 'bandsintown', 'ntdlv', 'vegas-underground', 'eventbrite', 'punchup', 'humanitix', 'songkick'];
 
 // Fire the scrape triggers for one city/month, unless it was synced recently.
 // Returns true if it actually fired. TM runs first so Bandsintown dedup can see it.
@@ -360,19 +360,21 @@ export function useCalendarData(city: string, currentDate: dayjs.Dayjs, initialL
     const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
 
     // Build a day → [normalizedTMTitle] map from all loaded TM events so we can
-    // suppress BIT entries for shows already covered by Ticketmaster.
+    // suppress aggregator entries (Bandsintown, Songkick) for shows already covered
+    // by Ticketmaster. Days use the venue-local event_date, like the calendar does.
+    const AGGREGATORS = ['bandsintown', 'songkick'];
     const tmByDay = new Map<string, string[]>();
     for (const e of events) {
       if (e.source !== 'ticketmaster') continue;
-      const day = e.event_start?.substring(0, 10);
+      const day = e.event_date || e.event_start?.substring(0, 10);
       if (!day) continue;
       if (!tmByDay.has(day)) tmByDay.set(day, []);
       tmByDay.get(day)!.push(norm(e.title));
     }
 
     const hasTMDuplicate = (e: any) => {
-      if (e.source !== 'bandsintown') return false;
-      const day = e.event_start?.substring(0, 10);
+      if (!AGGREGATORS.includes(e.source)) return false;
+      const day = e.event_date || e.event_start?.substring(0, 10);
       if (!day) return false;
       const perf = norm(e.title.split(/[@\-–]/)[0].trim());
       if (perf.length < 4) return false;
