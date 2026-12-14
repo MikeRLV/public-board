@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import dayjs from 'dayjs';
+import { venueTime } from '@/lib/eventTime';
 import { supabaseServer } from '@/lib/supabaseServer';
 import { networkId } from '@/lib/serverAuth';
 import { BANNED_WORDS_SET } from '@/lib/bannedWords';
@@ -101,8 +102,9 @@ export async function POST(request: NextRequest) {
         price,
         description,
         image_url: imageUrl,
-        event_date: date,
-        event_start: `${date}T12:00:00Z`,
+        // A posted flyer has a day but no time; noon keeps it mid-list for its day.
+        event_date: venueTime(`${date}T12:00:00`)!.day,
+        event_start: venueTime(`${date}T12:00:00`)!.start,
         source: 'user',
       })
       .select('id')

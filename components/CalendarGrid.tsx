@@ -2,12 +2,7 @@
 import dayjs from "dayjs";
 import { useMemo } from "react";
 
-// An event's day is just its stored date — NO timezone conversion. Scrapers capture
-// event_date natively in the venue's own local time, which is exactly the day people
-// expect when they browse a town. Legacy rows that predate event_date fall back to the
-// date portion of the stored timestamp (a plain string slice — still no tz math).
-const dayOf = (ts: string | null | undefined): string =>
-  typeof ts === 'string' ? ts.slice(0, 10) : '';
+import { eventDay } from "../lib/eventTime";
 
 interface GridProps {
   currentDate: dayjs.Dayjs;
@@ -29,7 +24,7 @@ export function CalendarGrid({ currentDate, todayStr, activeDay, setActiveDay, f
   const eventsByDay = useMemo(() => {
     const map: Record<string, any[]> = {};
     filteredEvents.forEach((event) => {
-      const d = event.event_date || dayOf(event.event_start);
+      const d = eventDay(event);   // the stored venue day, never converted
       if (!d) return;
       if (!map[d]) map[d] = [];
       if (!map[d].find((e: any) => e.id === event.id || e.title === event.title)) {

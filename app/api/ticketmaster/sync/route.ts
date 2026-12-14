@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { guardSync } from '@/lib/syncGuard';
 import dayjs from 'dayjs';
 import { extractTags } from '@/lib/extractTags';
+import { venueTime, venueEnd } from '@/lib/eventTime';
 import { supabaseServer as supabase } from '@/lib/supabaseServer';
 
 const TM_KEY = process.env.TICKETMASTER_API_KEY!;
@@ -86,9 +87,12 @@ async function fetchTicketmasterEvents(citySlug: string, month: string) {
 
 function mapTMEventToFlyer(event: any, citySlug: string) {
   const venue = event._embedded?.venues?.[0];
+  // localDate + localTime are the venue's own clock time. A show with no time yet
+  // (time TBA) is stored at midnight of its day.
   const startDate = event.dates?.start?.localDate;
   const startTime = event.dates?.start?.localTime || '00:00:00';
   const endDate = event.dates?.end?.localDate || startDate;
+  const when = startDate ? venueTime(`${startDate}T${startTime}`) : null;
 
   // Price range
   let price = 'See site';
@@ -133,12 +137,11 @@ function mapTMEventToFlyer(event: any, citySlug: string) {
     title: event.name,
     location_name: venue?.name || 'TBD',
     city_slug: [citySlug],
-    // localDate is the venue-local calendar day — store it as the native event_date
-    // (no tz math), matching every other source. Without this the calendar, which
-    // filters/groups by event_date, never renders Ticketmaster events.
-    event_date: startDate || null,
-    event_start: `${startDate}T${startTime}`,
-    event_end: endDate !== startDate ? `${endDate}T23:59:59` : null,
+    // Day and start time come from the one converter (lib/eventTime.ts), so they
+    // always agree. Rows with no readable date are dropped by the caller.
+    event_date: when?.day ?? null,
+    event_start: when?.start ?? null,
+    event_end: endDate !== startDate ? venueEnd(`${endDate}T23:59:59`) : null,
     price,
     description: event.info || event.pleaseNote || '',
     image_url: image || null,

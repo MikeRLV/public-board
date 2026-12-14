@@ -3,6 +3,7 @@ import { guardSync } from '@/lib/syncGuard';
 import { scraperHeaders } from '@/lib/serverAuth';
 import dayjs from 'dayjs';
 import { extractTags } from '@/lib/extractTags';
+import { venueTime, eventDay } from '@/lib/eventTime';
 import { supabaseServer as supabase } from '@/lib/supabaseServer';
 
 export async function POST(request: NextRequest) {
@@ -78,7 +79,7 @@ export async function POST(request: NextRequest) {
     // Deduplicate against existing Ticketmaster events (same artist, same day)
     const { data: tmEvents } = await supabase
       .from('flyers')
-      .select('title, event_start')
+      .select('title, event_date, event_start')
       .eq('source', 'ticketmaster')
       .contains('city_slug', [citySlug]);
 
@@ -88,10 +89,10 @@ export async function POST(request: NextRequest) {
     const isDuplicate = (bitTitle: string, bitDate: string) => {
       const perf = performer(bitTitle);
       if (perf.length < 4) return false;
-      const day = bitDate.substring(0, 10);
+      const day = venueTime(bitDate)?.day;
+      if (!day) return false;
       return (tmEvents || []).some(
-        (tm: any) =>
-          tm.event_start?.substring(0, 10) === day && norm(tm.title).includes(perf)
+        (tm: any) => eventDay(tm) === day && norm(tm.title).includes(perf)
       );
     };
 
@@ -115,9 +116,9 @@ export async function POST(request: NextRequest) {
         title: e.name,
         location_name: e.location?.name || 'Unknown Venue',
         city_slug: [citySlug],
-        event_start: e.startDate,
-        // startDate is the show's local time — slice its date as the native day (no tz math)
-        event_date: (e.startDate || '').substring(0, 10) || null,
+        // startDate is the venue's own clock time; the converter keeps day and start in step.
+        event_start: venueTime(e.startDate)?.start ?? null,
+        event_date: venueTime(e.startDate)?.day ?? null,
         description: e.description || '',
         image_url: e.image || null,
         ticket_url: e.offers?.url || e.url || 'https://bandsintown.com',
@@ -126,7 +127,7 @@ export async function POST(request: NextRequest) {
         is_cached: false,
         _tags: tags,
       };
-    });
+    }).filter((f: any) => f.event_date);   // unreadable dates are dropped, never guessed
 
     // Build tags map then batch upsert all new events in one DB call
     const tagsMap: Record<string, string[]> = {};

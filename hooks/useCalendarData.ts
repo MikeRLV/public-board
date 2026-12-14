@@ -3,6 +3,7 @@ import { useState, useEffect, useMemo, useCallback } from "react";
 import { createClient } from "@supabase/supabase-js";
 import dayjs from "dayjs";
 import { isMarketplaceEvent } from "../lib/eventPriority";
+import { eventDay } from '../lib/eventTime';
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -366,7 +367,7 @@ export function useCalendarData(city: string, currentDate: dayjs.Dayjs, initialL
     const tmByDay = new Map<string, string[]>();
     for (const e of events) {
       if (e.source !== 'ticketmaster') continue;
-      const day = e.event_date || e.event_start?.substring(0, 10);
+      const day = eventDay(e);
       if (!day) continue;
       if (!tmByDay.has(day)) tmByDay.set(day, []);
       tmByDay.get(day)!.push(norm(e.title));
@@ -374,7 +375,7 @@ export function useCalendarData(city: string, currentDate: dayjs.Dayjs, initialL
 
     const hasTMDuplicate = (e: any) => {
       if (!AGGREGATORS.includes(e.source)) return false;
-      const day = e.event_date || e.event_start?.substring(0, 10);
+      const day = eventDay(e);
       if (!day) return false;
       const perf = norm(e.title.split(/[@\-–]/)[0].trim());
       if (perf.length < 4) return false;

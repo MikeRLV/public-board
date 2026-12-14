@@ -6,13 +6,10 @@ import isSameOrAfter from "dayjs/plugin/isSameOrAfter";
 import { createClient } from "@supabase/supabase-js";
 import { castVote, addLocal } from "../lib/castVote";
 import { linkInfo } from "../lib/ticketLinks";
+import { eventDay } from "../lib/eventTime";
 
 dayjs.extend(isSameOrAfter);
 
-// An event's day is just its stored date — no timezone conversion. Matches CalendarGrid:
-// prefer the native event_date, fall back to the date portion of the stored timestamp.
-const dayOf = (ts: string | null | undefined): string =>
-  typeof ts === 'string' ? ts.slice(0, 10) : '';
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -195,7 +192,7 @@ export function DayDetailsModal({ activeDay, events, onClose, onVote, onPostClic
     // date). CalendarGrid buckets the same way, so the modal shows exactly what the
     // grid does. (Previously this spanned event_date…event_end, so an event whose
     // event_end landed on the next day leaked into that day's modal.)
-    const day = e.event_date || dayOf(e.event_start);
+    const day = eventDay(e);
     if (!day || day !== activeDay) return false;
     if (seenTitles.has(e.title)) return false;
     seenTitles.add(e.title);

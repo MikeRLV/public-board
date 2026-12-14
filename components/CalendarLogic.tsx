@@ -1,5 +1,5 @@
 "use client";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useSyncExternalStore } from "react";
 import dayjs from "dayjs";
 import { createClient } from "@supabase/supabase-js";
 import { useRouter } from "next/navigation";
@@ -18,7 +18,21 @@ import { castVote } from "../lib/castVote";
 
 const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!);
 
-export function CalendarLogic({ city, initialLocals = [], initialTags = [] }: { city: string; initialLocals?: string[]; initialTags?: string[] }) {
+type CalendarProps = { city: string; initialLocals?: string[]; initialTags?: string[] };
+
+const subscribeNever = () => () => {};
+
+// "Today" and the starting month come from the VISITOR'S clock, so the calendar is only
+// rendered in the browser. The server (or the build, for the static home page) has its
+// own clock in UTC: after 4 PM Pacific it already says tomorrow, and the page it sent
+// showed the wrong day until React noticed the mismatch and redrew it.
+export function CalendarLogic(props: CalendarProps) {
+  const inBrowser = useSyncExternalStore(subscribeNever, () => true, () => false);
+  if (!inBrowser) return <div className="min-h-screen" aria-busy="true" />;
+  return <CalendarLogicInner {...props} />;
+}
+
+function CalendarLogicInner({ city, initialLocals = [], initialTags = [] }: CalendarProps) {
   const router = useRouter();
   const [currentDate, setCurrentDate] = useState(dayjs());
   const [activeDay, setActiveDay] = useState<string | null>(null);
